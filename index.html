@@ -1,0 +1,454 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Fruit &amp; Vegetable Models</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+<style>
+/* Layout: a produce specimen catalogue — sticky category switch, one card per item with its two models; tapping a model opens a full 3D viewer. */
+:root {
+  --bg: #eef1ec;
+  --surface: #f9faf7;
+  --stage: #e3e8e1;
+  --ink: #18201b;
+  --muted: #5d6a61;
+  --line: #d3dacf;
+  --accent: #2c7a4b;
+  --accent-ink: #ffffff;
+  --scrim: rgb(14 20 16 / .72);
+  --font-display: "Bricolage Grotesque", "Avenir Next", "Segoe UI", system-ui, sans-serif;
+  --font-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #111613; --surface: #18201b; --stage: #1f2923; --ink: #e6ece7; --muted: #9aa89f;
+    --line: #2b3730; --accent: #5cc285; --accent-ink: #0d1510; --scrim: rgb(0 0 0 / .78); color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #111613; --surface: #18201b; --stage: #1f2923; --ink: #e6ece7; --muted: #9aa89f;
+  --line: #2b3730; --accent: #5cc285; --accent-ink: #0d1510; --scrim: rgb(0 0 0 / .78); color-scheme: dark;
+}
+
+[hidden] { display: none !important; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 15px; line-height: 1.5; }
+.wrap {
+  max-width: 1240px; margin: 0 auto;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+
+header.top { padding-block: 40px 20px; display: grid; gap: 10px; }
+header.top h1 {
+  font-family: var(--font-display); font-weight: 700; font-size: clamp(30px, 5vw, 48px);
+  line-height: 1.05; letter-spacing: -0.02em; margin: 0; text-wrap: balance;
+}
+header.top p { margin: 0; color: var(--muted); max-width: 62ch; }
+
+body::before {
+  content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px);
+  z-index: 10; background: var(--bg);
+}
+nav.tabs {
+  position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5;
+  background: color-mix(in srgb, var(--bg) 90%, transparent);
+  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--line);
+}
+nav.tabs .wrap { display: flex; gap: 8px; padding-block: 10px; align-items: center; }
+.tab {
+  font: 600 14px/1 var(--font-body); padding: 10px 16px; border-radius: 999px;
+  border: 1px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer;
+  display: inline-flex; gap: 8px; align-items: center;
+}
+.tab .n { font: 500 12px/1 var(--font-mono); color: var(--muted); }
+.tab[aria-selected="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.tab[aria-selected="true"] .n { color: inherit; opacity: .8; }
+button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+main { padding-block: 24px 64px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 520px), 1fr)); gap: 20px; }
+
+.item { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 14px; display: grid; gap: 12px; min-width: 0; }
+.item h2 { margin: 0; font-family: var(--font-display); font-weight: 700; font-size: 22px; letter-spacing: -0.01em; display: flex; align-items: baseline; gap: 10px; }
+.item h2 .no { font: 500 12px/1 var(--font-mono); color: var(--muted); letter-spacing: .04em; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+.tile { display: grid; gap: 6px; min-width: 0; }
+.stage {
+  position: relative; aspect-ratio: 1 / 1; max-width: 100%; border-radius: 10px; overflow: hidden;
+  background: radial-gradient(60% 14% at 50% 88%, rgb(0 0 0 / .16), transparent 70%), var(--stage);
+  border: 0; padding: 0; width: 100%; cursor: zoom-in; color: inherit;
+}
+.stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.stage .status { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); font: 500 12px var(--font-mono); }
+.stage .open {
+  position: absolute; left: 8px; bottom: 8px; font: 600 12px/1 var(--font-body); padding: 7px 10px; border-radius: 999px;
+  background: var(--surface); color: var(--ink); border: 1px solid var(--line); pointer-events: none;
+}
+.thumb-ref {
+  position: absolute; top: 8px; right: 8px; width: 60px; height: 60px; border-radius: 8px; overflow: hidden;
+  border: 2px solid var(--surface); background: #fff; box-shadow: 0 1px 4px rgb(0 0 0 / .18); pointer-events: none;
+}
+.thumb-ref img { width: 100%; height: 100%; object-fit: contain; display: block; }
+
+.meta { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.meta strong { font-weight: 600; font-size: 14px; }
+.meta span { font: 400 11.5px/1.3 var(--font-mono); color: var(--muted); font-variant-numeric: tabular-nums; }
+
+footer { color: var(--muted); font-size: 13px; padding-block: 0 40px; }
+
+/* Viewer overlay */
+.viewer {
+  position: fixed; inset: 0; z-index: 20; background: var(--scrim); display: grid; place-items: center;
+  padding: calc(env(safe-area-inset-top, 0px) + 16px) max(16px, env(safe-area-inset-right, 0px)) calc(env(safe-area-inset-bottom, 0px) + 16px) max(16px, env(safe-area-inset-left, 0px));
+}
+.viewer[hidden] { display: none; }
+.panel {
+  background: var(--surface); border: 1px solid var(--line); border-radius: 16px; width: min(1100px, 100%);
+  max-height: 100%; display: grid; grid-template-rows: auto 1fr auto; overflow: hidden;
+}
+.panel-head { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.panel-head h3 { margin: 0; font-family: var(--font-display); font-size: 20px; font-weight: 700; margin-right: auto; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; }
+.seg button { font: 600 13px/1 var(--font-body); padding: 9px 14px; border: 0; background: transparent; color: var(--ink); cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
+.btn { font: 600 13px/1 var(--font-body); padding: 9px 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer; }
+.panel-body { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); min-height: 0; }
+.live { position: relative; background: radial-gradient(50% 10% at 50% 88%, rgb(0 0 0 / .18), transparent 70%), var(--stage); min-height: 360px; aspect-ratio: 1 / 1; max-height: 70vh; width: 100%; touch-action: none; }
+.live canvas { position: absolute; inset: 0; width: 100% !important; height: 100% !important; display: block; }
+.live .status { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); font: 500 12px var(--font-mono); pointer-events: none; }
+.refpane { padding: 14px; display: grid; gap: 8px; align-content: start; border-left: 1px solid var(--line); min-width: 0; }
+.refpane .label { font: 500 11px/1 var(--font-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.refpane img { width: 100%; border-radius: 10px; background: #fff; object-fit: contain; max-height: 52vh; }
+.panel-foot { padding: 10px 14px; border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; display: flex; gap: 16px; flex-wrap: wrap; }
+.panel-foot b { color: var(--ink); font-weight: 600; }
+
+/* Password gate */
+.gate { position: fixed; inset: 0; z-index: 30; background: var(--bg); display: grid; place-items: center; padding: 24px max(16px, env(safe-area-inset-right, 0px)) 24px max(16px, env(safe-area-inset-left, 0px)); }
+.gate[hidden] { display: none; }
+.gate-card { width: min(380px, 100%); background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 24px; display: grid; gap: 10px; }
+.gate-card h2 { margin: 0; font-family: var(--font-display); font-size: 24px; letter-spacing: -0.01em; }
+.gate-card p { margin: 0; color: var(--muted); }
+.gate-card label { font: 500 12px/1 var(--font-mono); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin-top: 6px; }
+.gate-card input { font: 500 16px var(--font-mono); padding: 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
+.gate-card input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.gate-card button { font: 600 15px var(--font-body); padding: 12px; border-radius: 10px; border: 0; background: var(--accent); color: var(--accent-ink); cursor: pointer; }
+.gate-card button:disabled { opacity: .6; cursor: progress; }
+.gate-msg { min-height: 1.4em; font-size: 14px; }
+.gate-msg.err { color: #c2412d; }
+
+@media (max-width: 760px) {
+  .panel-body { grid-template-columns: 1fr; overflow: auto; }
+  .refpane { border-left: 0; border-top: 1px solid var(--line); grid-template-columns: 96px 1fr; align-items: center; }
+  .refpane img { max-height: 96px; }
+  .live { max-height: 58vh; min-height: 0; }
+}
+@media (max-width: 480px) {
+  .thumb-ref { width: 44px; height: 44px; }
+  .item { padding: 10px; }
+  .meta span.file { display: none; }
+  .stage .open { display: none; }
+}
+</style>
+
+<header class="top wrap">
+  <h1>Fruit &amp; Vegetable Models</h1>
+  <p>All 34 models: 8 fruits and 9 vegetables, two versions of each. Every model is shown at the same angle as its reference picture. Tap a model to open it in 3D, then drag to rotate and scroll or pinch to zoom.</p>
+</header>
+
+<nav class="tabs" aria-label="Category">
+  <div class="wrap" role="tablist" id="tabs"></div>
+</nav>
+
+<main class="wrap">
+  <div class="grid" id="grid"></div>
+</main>
+<footer class="wrap">Models load as you scroll. Textures are reduced to 1024&nbsp;px for the web.</footer>
+
+<div class="gate" id="gate">
+  <form class="gate-card" id="gate-form" autocomplete="off">
+    <h2>Fruit &amp; Vegetable Models</h2>
+    <p>This page is private. Enter the password you were given.</p>
+    <label for="gate-pw">Password</label>
+    <input id="gate-pw" type="password" autocomplete="current-password" required autofocus>
+    <button type="submit" id="gate-btn">Open</button>
+    <p class="gate-msg" id="gate-msg" role="status" aria-live="polite"></p>
+  </form>
+</div>
+
+<div class="viewer" id="viewer" hidden role="dialog" aria-modal="true" aria-labelledby="v-title">
+  <div class="panel">
+    <div class="panel-head">
+      <h3 id="v-title">Model</h3>
+      <div class="seg" id="v-seg" aria-label="Choose model"></div>
+      <button class="btn" id="v-reset" type="button">Reset view</button>
+      <button class="btn" id="v-close" type="button">Close</button>
+    </div>
+    <div class="panel-body">
+      <div class="live" id="v-live"><div class="status" id="v-status">Loading…</div></div>
+      <div class="refpane">
+        <span class="label">Reference picture</span>
+        <img id="v-ref" alt="">
+      </div>
+    </div>
+    <div class="panel-foot"><span><b>Drag</b> to rotate</span><span><b>Scroll or pinch</b> to zoom</span><span><b>Right-drag or two fingers</b> to move</span><span id="v-tris"></span></div>
+  </div>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+
+const tabsEl = document.getElementById('tabs');
+const grid = document.getElementById('grid');
+/* ---------- password gate: everything on the server is AES-GCM encrypted with a key derived from the password ---------- */
+let KEY = null;
+const fetchBytes = async url => { const r = await fetch(url); if (!r.ok) throw new Error(url + ' ' + r.status); return r.arrayBuffer(); };
+async function decrypt(buf) {
+  const u8 = new Uint8Array(buf);
+  return crypto.subtle.decrypt({ name: 'AES-GCM', iv: u8.slice(0, 12) }, KEY, u8.slice(12));
+}
+async function deriveKey(password) {
+  const p = await fetch('params.json').then(r => r.json());
+  const salt = Uint8Array.from(atob(p.salt), c => c.charCodeAt(0));
+  const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey({ name: 'PBKDF2', salt, iterations: p.iterations, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+}
+const refURLs = new Map();
+function refURL(path) {
+  if (!refURLs.has(path)) refURLs.set(path, fetchBytes(path).then(decrypt).then(b => URL.createObjectURL(new Blob([b], { type: 'image/jpeg' }))));
+  return refURLs.get(path);
+}
+const data = await new Promise(resolve => {
+  const form = document.getElementById('gate-form'), pw = document.getElementById('gate-pw');
+  const msg = document.getElementById('gate-msg'), btn = document.getElementById('gate-btn');
+  form.addEventListener('submit', async e => {
+    e.preventDefault();
+    btn.disabled = true; msg.className = 'gate-msg'; msg.textContent = 'Checking…';
+    try {
+      KEY = await deriveKey(pw.value.trim());
+      await decrypt(await fetchBytes('check.enc'));
+    } catch (err) {
+      KEY = null; btn.disabled = false; msg.className = 'gate-msg err';
+      msg.textContent = 'That password is not correct. Check it and try again.';
+      pw.select(); return;
+    }
+    try {
+      const list = JSON.parse(new TextDecoder().decode(await decrypt(await fetchBytes('data.enc'))));
+      document.getElementById('gate').hidden = true;
+      resolve(list);
+    } catch (err) {
+      btn.disabled = false; msg.className = 'gate-msg err';
+      msg.textContent = 'The model list could not be loaded. Reload the page and try again.';
+    }
+  });
+});
+
+const fmt = n => n >= 1000 ? (n / 1000).toFixed(n >= 10000 ? 0 : 1) + 'k' : String(n);
+const slug = s => s.toLowerCase();
+
+/* ---------- model loading: JSON glTF with base64 geometry → in-memory GLB → GLTFLoader.parse ---------- */
+const glbCache = new Map();
+async function getGLB(src) {
+  if (glbCache.has(src)) return glbCache.get(src);
+  const p = fetchBytes(src).then(decrypt);  // each .enc file is an encrypted .glb with its textures inside
+  glbCache.set(src, p);
+  p.catch(() => glbCache.delete(src));
+  return p;
+}
+const loader = new GLTFLoader();
+const parse = buf => new Promise((res, rej) => loader.parse(buf.slice(0), '', res, rej));
+
+function makeRenderer(canvas) {
+  const r = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: !canvas });
+  r.outputColorSpace = THREE.SRGBColorSpace;
+  r.toneMapping = THREE.ACESFilmicToneMapping;
+  r.toneMappingExposure = 1.0;
+  r.setClearColor(0x000000, 0);
+  return r;
+}
+function lightScene(renderer, scene) {
+  const pm = new THREE.PMREMGenerator(renderer);
+  scene.environment = pm.fromScene(new RoomEnvironment(renderer), 0.04).texture;
+  pm.dispose();
+  const key = new THREE.DirectionalLight(0xfff4e6, 1.2); key.position.set(-2, 4, -3); scene.add(key);
+}
+/* Unity's showcase camera looks along +Z from the -Z side; after export that view is the -Z side here too. */
+function frame(camera, obj, controls) {
+  const box = new THREE.Box3().setFromObject(obj), size = box.getSize(new THREE.Vector3()), c = box.getCenter(new THREE.Vector3());
+  const r = size.length() / 2;
+  const dist = r / Math.sin(THREE.MathUtils.degToRad(camera.fov / 2)) * 1.05;
+  const el = THREE.MathUtils.degToRad(18);
+  camera.position.set(c.x, c.y + Math.sin(el) * dist, c.z - Math.cos(el) * dist);
+  camera.near = dist / 100; camera.far = dist * 10; camera.updateProjectionMatrix();
+  camera.lookAt(c);
+  if (controls) { controls.target.copy(c); controls.minDistance = r * 0.6; controls.maxDistance = dist * 3; controls.update(); }
+}
+function disposeTree(o) {
+  o.traverse(n => {
+    if (n.geometry) n.geometry.dispose();
+    if (n.material) [].concat(n.material).forEach(m => { Object.values(m).forEach(v => v && v.isTexture && v.dispose()); m.dispose(); });
+  });
+}
+
+/* ---------- stills for the grid: one shared offscreen renderer ---------- */
+const SNAP = 640;
+const snapRenderer = makeRenderer();
+snapRenderer.setSize(SNAP, SNAP, false);
+const snapScene = new THREE.Scene(); lightScene(snapRenderer, snapScene);
+const snapCam = new THREE.PerspectiveCamera(28, 1, 0.01, 100);
+const queue = []; let running = 0;
+function enqueue(job) { queue.push(job); pump(); }
+function pump() {
+  while (running < 2 && queue.length) {
+    const job = queue.shift(); running++;
+    job().finally(() => { running--; pump(); });
+  }
+}
+async function snapshot(m, canvas, status) {
+  try {
+    const gltf = await parse(await getGLB(m.src));
+    snapScene.add(gltf.scene);
+    frame(snapCam, gltf.scene);
+    snapRenderer.render(snapScene, snapCam);
+    canvas.width = SNAP; canvas.height = SNAP;
+    canvas.getContext('2d').drawImage(snapRenderer.domElement, 0, 0);
+    snapScene.remove(gltf.scene); disposeTree(gltf.scene);
+    status.remove();
+  } catch (e) {
+    status.textContent = 'Could not load this model';
+  }
+}
+const io = new IntersectionObserver(entries => {
+  entries.forEach(en => {
+    if (!en.isIntersecting) return;
+    io.unobserve(en.target);
+    const t = en.target; enqueue(() => snapshot(t._model, t.querySelector('canvas'), t.querySelector('.status')));
+  });
+}, { rootMargin: '300px 0px' });
+
+/* ---------- full viewer ---------- */
+const viewer = document.getElementById('viewer');
+const live = document.getElementById('v-live');
+const vStatus = document.getElementById('v-status');
+const liveCanvas = document.createElement('canvas'); live.prepend(liveCanvas);
+const liveRenderer = makeRenderer(liveCanvas);
+liveRenderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+const liveScene = new THREE.Scene(); lightScene(liveRenderer, liveScene);
+const liveCam = new THREE.PerspectiveCamera(28, 1, 0.01, 100);
+const controls = new OrbitControls(liveCam, liveCanvas);
+controls.enableDamping = true;
+let liveObj = null, openState = null, lastFocus = null, raf = 0;
+
+function resizeLive() {
+  const w = live.clientWidth, h = live.clientHeight;
+  liveRenderer.setSize(w, h, false); liveCam.aspect = w / h; liveCam.updateProjectionMatrix();
+}
+new ResizeObserver(() => { if (!viewer.hidden) resizeLive(); }).observe(live);
+function loop() { controls.update(); liveRenderer.render(liveScene, liveCam); raf = requestAnimationFrame(loop); }
+
+async function showModel(item, idx) {
+  const m = item.models[idx];
+  openState = { item, idx };
+  document.getElementById('v-title').textContent = item.name;
+  document.querySelectorAll('#v-seg button').forEach((b, i) => b.setAttribute('aria-pressed', String(i === idx)));
+  const ref = document.getElementById('v-ref');
+  if (m.ref) {
+    ref.removeAttribute('src'); ref.alt = `Reference picture for ${item.name} model ${idx + 1}`; ref.hidden = false;
+    refURL(m.ref).then(u => { if (openState && openState.item === item && openState.idx === idx) ref.src = u; }).catch(() => { ref.hidden = true; });
+  } else { ref.hidden = true; }
+  document.getElementById('v-tris').textContent = `${fmt(m.tris)} triangles · ${m.file}`;
+  if (liveObj) { liveScene.remove(liveObj); disposeTree(liveObj); liveObj = null; }
+  vStatus.textContent = 'Loading…'; vStatus.hidden = false;
+  try {
+    const gltf = await parse(await getGLB(m.src));
+    if (openState.item !== item || openState.idx !== idx) { disposeTree(gltf.scene); return; }
+    liveObj = gltf.scene; liveScene.add(liveObj);
+    resizeLive(); frame(liveCam, liveObj, controls);
+    vStatus.hidden = true;
+  } catch (e) { vStatus.textContent = 'Could not load this model'; }
+}
+function openViewer(item, idx) {
+  lastFocus = document.activeElement;
+  const seg = document.getElementById('v-seg'); seg.innerHTML = '';
+  item.models.forEach((_, i) => {
+    const b = document.createElement('button'); b.type = 'button'; b.textContent = `Model ${i + 1}`;
+    b.addEventListener('click', () => showModel(item, i)); seg.appendChild(b);
+  });
+  viewer.hidden = false; document.body.style.overflow = 'hidden';
+  resizeLive(); cancelAnimationFrame(raf); loop();
+  showModel(item, idx);
+  document.getElementById('v-close').focus();
+}
+function closeViewer() {
+  viewer.hidden = true; document.body.style.overflow = '';
+  cancelAnimationFrame(raf);
+  if (liveObj) { liveScene.remove(liveObj); disposeTree(liveObj); liveObj = null; }
+  openState = null;
+  if (lastFocus) lastFocus.focus();
+}
+document.getElementById('v-close').addEventListener('click', closeViewer);
+document.getElementById('v-reset').addEventListener('click', () => { if (liveObj) frame(liveCam, liveObj, controls); });
+viewer.addEventListener('click', e => { if (e.target === viewer) closeViewer(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !viewer.hidden) closeViewer(); });
+
+/* ---------- grid ---------- */
+function tile(item, m, idx) {
+  const t = document.createElement('div');
+  t.className = 'tile';
+  t.innerHTML = `
+    <button class="stage" type="button" aria-label="Open ${item.name} model ${idx + 1} in 3D">
+      <canvas></canvas>
+      <span class="status">Loading…</span>
+      ${m.ref ? `<span class="thumb-ref"><img alt=""></span>` : ''}
+      <span class="open">Open in 3D</span>
+    </button>
+    <div class="meta"><strong>Model ${idx + 1}</strong><span>${fmt(m.tris)} triangles<span class="file"> · ${m.file}</span></span></div>`;
+  const stage = t.querySelector('.stage');
+  stage._model = m;
+  const thumb = t.querySelector('.thumb-ref img');
+  if (thumb) refURL(m.ref).then(u => { thumb.src = u; }).catch(() => thumb.parentElement.remove());
+  stage.addEventListener('click', () => openViewer(item, idx));
+  io.observe(stage);
+  return t;
+}
+function render(cat) {
+  grid.innerHTML = '';
+  queue.length = 0;
+  const c = data.find(d => slug(d.category) === cat) || data[0];
+  c.items.forEach((it, i) => {
+    const card = document.createElement('section');
+    card.className = 'item';
+    card.innerHTML = `<h2><span class="no">${String(i + 1).padStart(2, '0')}</span>${it.name}</h2><div class="pair"></div>`;
+    const pair = card.querySelector('.pair');
+    it.models.forEach((m, k) => pair.appendChild(tile(it, m, k)));
+    grid.appendChild(card);
+  });
+  [...tabsEl.children].forEach(b => b.setAttribute('aria-selected', String(b.dataset.cat === slug(c.category))));
+}
+data.forEach(d => {
+  const b = document.createElement('button');
+  b.className = 'tab'; b.type = 'button'; b.setAttribute('role', 'tab');
+  b.dataset.cat = slug(d.category);
+  b.innerHTML = `${d.category}<span class="n">${d.items.reduce((s, it) => s + it.models.length, 0)}</span>`;
+  b.addEventListener('click', () => { location.hash = b.dataset.cat; });
+  tabsEl.appendChild(b);
+});
+const current = () => (location.hash.slice(1) || slug(data[0].category));
+window.addEventListener('hashchange', () => { render(current()); window.scrollTo({ top: 0 }); });
+render(current());
+</script>
