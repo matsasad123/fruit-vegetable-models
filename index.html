@@ -217,19 +217,19 @@ const tabsEl = document.getElementById('tabs');
 const grid = document.getElementById('grid');
 /* ---------- password gate: everything on the server is AES-GCM encrypted with a key derived from the password ---------- */
 let KEY = null;
-const fetchBytes = async url => { const r = await fetch(url, url === 'keywrap.enc' ? { cache: 'no-store' } : undefined); if (!r.ok) throw new Error(url + ' ' + r.status); return r.arrayBuffer(); };
+const fetchBytes = async url => { const r = await fetch(url, url === 'data/keywrap.enc' ? { cache: 'no-store' } : undefined); if (!r.ok) throw new Error(url + ' ' + r.status); return r.arrayBuffer(); };
 async function decrypt(buf) {
   const u8 = new Uint8Array(buf);
   return crypto.subtle.decrypt({ name: 'AES-GCM', iv: u8.slice(0, 12) }, KEY, u8.slice(12));
 }
 // The password unlocks keywrap.enc, which holds the content key that encrypts every model and picture.
 async function deriveKey(password) {
-  const p = await fetch('params.json', { cache: 'no-store' }).then(r => r.json());
+  const p = await fetch('data/params.json', { cache: 'no-store' }).then(r => r.json());
   const salt = Uint8Array.from(atob(p.salt), c => c.charCodeAt(0));
   const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveKey']);
   const pwKey = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt, iterations: p.iterations, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
   if (!p.wrapped) return pwKey;
-  const w = new Uint8Array(await fetchBytes('keywrap.enc'));
+  const w = new Uint8Array(await fetchBytes('data/keywrap.enc'));
   const raw = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: w.slice(0, 12) }, pwKey, w.slice(12));
   return crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['decrypt']);
 }
@@ -246,14 +246,20 @@ const data = await new Promise(resolve => {
     btn.disabled = true; msg.className = 'gate-msg'; msg.textContent = 'Checking…';
     try {
       KEY = await deriveKey(pw.value.trim());
-      await decrypt(await fetchBytes('check.enc'));
+      await decrypt(await fetchBytes('data/check.enc'));
     } catch (err) {
       KEY = null; btn.disabled = false; msg.className = 'gate-msg err';
       msg.textContent = 'That password is not correct. Check it and try again.';
       pw.select(); return;
     }
     try {
-      const list = JSON.parse(new TextDecoder().decode(await decrypt(await fetchBytes('data.enc'))));
+      const list = JSON.parse(new TextDecoder().decode(await decrypt(await fetchBytes('data/data.enc'))));
+      // Files live in models/ and refs/; the encrypted list stores bare file names.
+      const inDir = (dir, p) => (p && !p.includes('/')) ? `${dir}/${p}` : p;
+      for (const d of list) for (const it of d.items) for (const m of it.models) {
+        m.src = inDir('models', m.src);
+        if (m.ref) m.ref = inDir('refs', m.ref);
+      }
       document.getElementById('gate').hidden = true;
       resolve(list);
     } catch (err) {
